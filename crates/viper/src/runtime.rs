@@ -128,6 +128,8 @@ struct Runtime {
     /// The mod's start hooks, until the player is first in the game.
     on_start: Vec<crate::registry::StartFn>,
     menu: Option<MenuRuntime>,
+    /// Whether the bus says our menu is open (see `bus::Header::menus_open`).
+    menu_published: bool,
     images: ImageRuntime,
 }
 
@@ -402,6 +404,7 @@ fn init(register: fn(&mut Mod), name: &str, version: &str) -> Phase {
         retries: Vec::new(),
         on_start,
         menu: menu.map(|(index, handler)| MenuRuntime::new(index, handler)),
+        menu_published: false,
         images: ImageRuntime::default(),
     }))
 }
@@ -485,6 +488,7 @@ impl Runtime {
         }
         self.start_prompt(now);
         self.drive_menu(now);
+        self.publish_menu();
         let spec = crate::textures::image_spec(&self.state.borrow());
         self.images.render(spec);
         let report = self.state.borrow_mut().profiler.due(now);
@@ -675,6 +679,19 @@ impl Runtime {
             }
         }
         mr.render();
+    }
+
+    /// Tells the bus whether our menu takes the keyboard, so the runtime hosting the game (VIctory)
+    /// keeps the menu's keys from also moving the player.
+    fn publish_menu(&mut self) {
+        let open = self.menu.as_ref().is_some_and(|mr| mr.menu.is_open());
+        if open == self.menu_published {
+            return;
+        }
+        if let Some(b) = &self.state.borrow().events.bus {
+            b.set_menu_open(open);
+        }
+        self.menu_published = open;
     }
 
     /// Runs action `i`, first attempted at `since`.

@@ -80,7 +80,10 @@ plain `#[repr(C)]` data under a slim reader/writer lock in the block:
 * 64 mod slots: package name, version, generation (a new copy of a mod takes over its slot), a
   heartbeat refreshed on every hook call, and the mod's call entry (`bus::CallFn`);
 * 512 export slots: owning mod, kind (export or console command), name, usage;
-* a ring of 256 events: sequence number, sender, name, up to 448 bytes of arguments.
+* a ring of 256 events: sequence number, sender, name, up to 448 bytes of arguments;
+* in the header, `menus_open`: one bit per mod slot, set while that mod's menu is on screen. It is written atomically outside the lock so the runtime hosting the game can read
+  it at any time: VIctory builds that know it stop turning the keyboard into gamepad input while
+  a bit is set, so the menu's keys (arrows, Enter, Backspace) don't also move the player.
 
 Arguments and results are `bus::Args` in a small tagged encoding (integers, numbers, booleans,
 text, positions), so mods built by different compilers agree. A call goes straight to the other
